@@ -1,0 +1,271 @@
+@{
+    int estimate=Count;
+    var enabled=chat.Files.Where(f=>f.Enabled).ToList();
+    var notes=db.Visible(chat).Where(n=>n.Enabled && chat.Remember).ToList();
+}
+<div class="shell">
+<fieldset disabled="@(Busy||conflict)" class="@(sidebar?"visible":"")">
+<aside>
+<div class="brand"><i></i><div>SubQ<small>Playground</small></div></div>
+<button class="new" @onclick="NewChat">@Icon("plus") 新しいチャット</button>
+<button @onclick='()=>Open("検索")'>@Icon("search") 検索</button>
+<button @onclick='()=>Open("メモリ")'>@Icon("brain") メモリ</button>
+<button @onclick='()=>Open("添付ファイル")'>@Icon("clip") 添付ファイル</button>
+<hr/>
+<small>履歴</small>
+<nav>
+@foreach(var c in db.Chats)
+{
+<button class="@(chat==c?"active":"")" @onclick="()=>Select(c)">@Icon("chat")<span>@c.Title</span></button>
+}
+</nav>
+<div class="api"><i class="@(Api.Ready?"ready":"")"></i> @(Api.Ready?"API 設定済み":"API キー未設定")</div>
+</aside>
+@if(sidebar){<div class="shade mobile" @onclick="()=>sidebar=false"></div>}
+<main>
+<header>
+<button class="mobile" title="履歴" @onclick="()=>sidebar=true">@Icon("menu")</button>
+<select @key="(models, chat.Model)" class="model" title="@chat.Model" aria-label="モデル" @bind="chat.Model" @bind:after="Save">
+@foreach(var m in models.Append(chat.Model).Distinct()){<option value="@m">@m</option>}
+</select>
+<b>推論</b>
+<select aria-label="推論" @bind="chat.Effort" @bind:after="Save">
+<option value="low">Low</option><option value="high">High</option><option value="max">Max</option>
+</select>
+<div class="grow"></div>
+<button title="設定" @onclick='()=>Open("設定")'>@Icon("settings")</button>
+<button title="会話メニュー" @onclick='()=>Open("会話メニュー")'>@Icon("dots")</button>
+</header>
+@if(chat.Turns.Count==0)
+{
+<div class="welcome">
+<svg class="orbit" viewBox="-200 -180 400 360" aria-hidden="true">
+<g transform="rotate(-31) scale(1 .79)" fill="none" stroke="#ff7900" stroke-width=".85">
+@for(int i=0;i<72;i++)
+{
+    <ellipse rx="59" ry="109" transform="rotate(@(i*5)) translate(135 0) rotate(22)"/>
+}
+</g></svg>
+<h1>何を始めますか？</h1>
+</div>
+}
+else
+{
+<section id="thread">
+@foreach(var t in chat.Turns)
+{
+<article class="@t.Role" >
+@if(t.Trace.Length>0){<details><summary>推論</summary><pre>@t.Trace</pre></details>}
+@if(t.Role=="assistant"){<div class="markdown">@Render(t.Content)</div>}
+else{<div class="bubble">@t.Content</div>}
+<small>@t.Metrics</small>
+<div class="row">
+<button @onclick='()=>JS.InvokeVoidAsync("copy",t.Content).AsTask()'>コピー</button>
+<button @onclick='()=>{Open("メモリ");EditNote(null,t.Content);}'>メモリに保存</button>
+@if(!Busy && ReferenceEquals(chat.Turns.Last(),t))
+{
+<button @onclick="Undo">編集</button><button @onclick="()=>Send(true)">再生成</button>
+}
+</div>
+</article>
+}
+@if(Busy)
+{
+<article>@if(trace!=""){<details><summary>推論 · 約 @Chat.Tokens(trace) tokens</summary><pre>@trace</pre></details>}
+<div class="stream">@answer</div></article>
+}
+</section>
+}
+<div class="compose">
+@if(enabled.Count>0 || notes.Count>0)
+{
+<div class="row tags">
+@if(notes.Count>0){<button @onclick='()=>Open("メモリ")'>メモリ @notes.Count 件</button>}
+@foreach(var f in enabled.Take(3)){<button title="@f.Name" @onclick="()=>{f.Enabled=false;Save();}"><span>@f.Name</span> ×</button>}
+@if(enabled.Count>3){<button @onclick='()=>Open("添付ファイル")'>+@(enabled.Count-3)</button>}
+</div>
+}
+<textarea id="prompt" rows="2" placeholder="メッセージを入力…" aria-label="メッセージ" @bind="draft" @bind:event="oninput"></textarea>
+<div class="row tools">
+<button @onclick='()=>Open("添付ファイル")'>@Icon("clip") 添付</button>
+<button @onclick='()=>Open("メモリ")'>@Icon("brain") メモリ@(chat.Remember?"":" OFF")</button>
+<div class="grow"></div>
+<button id="send" title="送信 (Enter)" class="primary" @onclick="()=>Send()">@Icon("up")</button>
+</div>
+</div>
+@if(chat.Turns.Count==0)
+{
+<div class="row shortcuts">
+<button @onclick='()=>draft="添付したコードを解析し、改善点をファイル名と具体例つきで説明してください。"'>@Icon("code") コード解析</button>
+<button @onclick='()=>draft="添付資料の要点と根拠を整理し、事実と推測を分けてください。"'>@Icon("doc") 長文調査</button>
+<button @onclick='()=>Open("長文テスト")'>@Icon("check") 長文テスト</button>
+</div>
+}
+<footer title="推定入力トークン数と入力料金">
+@estimate.ToString("N0") / 4M tokens <progress value="@estimate" max="4000000"></progress> $@((estimate*.1/1e6).ToString("F4"))
+</footer>
+</main>
+<InputFile id="files" hidden multiple OnChange='e=>Import(e,"files")'/>
+<InputFile id="folder" hidden multiple webkitdirectory="" OnChange='e=>Import(e,"folder")'/>
+@if(panel!="")
+{
+<div class="shade" @onclick='()=>Open("")'></div>
+<section class="drawer" role="dialog" aria-label="@panel">
+<div class="row"><h2>@panel</h2><div class="grow"></div><button id="close" title="閉じる" @onclick='()=>Open("")'>@Icon("close")</button></div>
+@if(panel is "検索" or "メモリ" or "添付ファイル" or "保存済み添付")
+{
+<input type="search" placeholder="検索…" @bind="query" @bind:event="oninput"/>
+}
+@switch(panel)
+{
+case "検索":
+@foreach(var c in db.Chats.Where(c=>Match(c.Title)||c.Turns.Any(t=>Match(t.Content))))
+{
+<button @onclick="()=>Select(c)">@Icon("chat") @c.Title</button>
+}
+break;
+case "設定":
+<label>モデル名<input @bind="chat.Model" @bind:after="Save"/></label>
+<button @onclick="RefreshModels">モデル一覧を更新</button>
+<label>出力上限（推論を含む、0 で自動）<input type="number" min="0" max="1000000" @bind="chat.Max" @bind:after="ClampMax"/></label>
+<label>システムプロンプト</label>
+<div class="row wrap">
+@foreach(var p in presets){<button @onclick="()=>{chat.System=p.Value;Save();}">@p.Key</button>}
+</div>
+<textarea rows="7" @bind="chat.System" @bind:after="Save"></textarea>
+<small>入力 $0.10 · キャッシュ $0.01 · 出力 $0.50 / 1M tokens で試算</small>
+break;
+case "会話メニュー":
+<label>会話名<input @bind="chat.Title" @bind:after="Save"/></label>
+<button @onclick="Export">Markdown を保存</button>
+<button @onclick='()=>Open("リクエスト")'>リクエストを見る</button>
+<button @onclick='()=>Open("長文テスト")'>長文テスト</button>
+<button @onclick='()=>{draft="こんにちは。短く自己紹介してください。";Open("");}'>疎通テストを入力</button>
+<hr/>
+<button @onclick="()=>Reset(0)">添付を残して会話をクリア</button>
+<button class="danger" @onclick="()=>Reset(1)">この会話を削除</button>
+<button class="danger" @onclick="()=>Reset(2)">ローカルデータを全消去</button>
+break;
+case "リクエスト":
+<small>直近の送信内容（長文・バイナリは省略）</small>
+<pre>@(inspector==""?"まだ送信していません。":$"curl {Api.Endpoint} -H \"Authorization: Bearer $SUBQ_API_KEY\" -H 'Content-Type: application/json' -d '{inspector.Replace("'","'\\''")}'")</pre>
+<pre>@inspector</pre>
+break;
+case "長文テスト":
+<select @bind="target">@foreach(var k in new[]{50,200,500,1000,2000}){<option value="@(k*1000)">@(k)K tokens</option>}</select>
+<label>挿入位置 @depth %<input type="range" min="5" max="95" @bind="depth" @bind:event="oninput"/></label>
+<textarea rows="4" @bind="secret"></textarea>
+<button class="primary" @onclick="Needle">ログを生成して添付</button>
+break;
+case "メモリ":
+<label><input type="checkbox" @bind="chat.Remember" @bind:after="Save"/> この会話でメモリを使う</label>
+<small>チェックした記憶を毎回システムプロンプトに含めます。固定した記憶は先頭に並びます。</small>
+<textarea rows="4" placeholder="覚えておくことを入力…" @bind="memo" @bind:event="oninput"></textarea>
+<div class="row wrap">
+<select @bind="scope"><option value="local">この会話のみ</option><option value="all">全会話</option></select>
+<button class="primary" disabled="@string.IsNullOrWhiteSpace(memo)" @onclick="StoreNote">@(editing==null?"追加":"更新")</button>
+@if(editing!=null){<button @onclick="()=>EditNote(null)">取消</button>}
+</div>
+@foreach(var n in db.Visible(chat).Where(n=>Match(n.Text)))
+{
+<div class="item">
+<label><input type="checkbox" @bind="n.Enabled" @bind:after="Save"/> @(n.Scope==null?"全会話":"この会話のみ")</label>
+<pre>@n.Text</pre>
+<div class="row"><button @onclick="()=>{n.Pinned=!n.Pinned;Save();}">@(n.Pinned?"固定解除":"固定")</button>
+<button @onclick="()=>EditNote(n)">編集</button>
+<button class="danger" @onclick="()=>{db.Notes.Remove(n);EditNote(null);Save();}">削除</button></div>
+</div>
+}
+break;
+case "添付ファイル":
+<div class="row wrap"><button class="primary" @onclick='()=>JS.InvokeVoidAsync("pick","files").AsTask()'>ファイルを選択</button>
+<button @onclick='()=>JS.InvokeVoidAsync("pick","folder").AsTask()'>フォルダ</button>
+<button @onclick='()=>Open("保存済み添付")'>再利用</button><button @onclick='()=>Open("クラウド")'>クラウド</button></div>
+<small>ドロップ・画像貼り付け対応。テキスト、画像、PDF、Word をローカル保存し、チェックした資料を毎回送信します。合計 60 MB、300 件まで。</small>
+<div class="row wrap">
+<b>@enabled.Count / @chat.Files.Count 件</b>
+<button @onclick="()=>ToggleAll(true)">全選択</button><button @onclick="()=>ToggleAll(false)">全解除</button>
+<button @onclick="ClearFiles">すべて削除</button>
+</div>
+@if(image!=""){<img src="@image" alt="プレビュー"/>}
+@if(preview!=""){<pre>@preview</pre>}
+@foreach(var f in chat.Files.Where(f=>Match(f.Name)))
+{
+<div class="item">
+<label><input type="checkbox" @bind="f.Enabled" @bind:after="Save"/> @f.Name</label>
+<small>@(f.Kind=="cloud"?"Cloud":"Local") · @(Math.Ceiling(f.Size/1024d)) KB · 約 @f.Tokens.ToString("N0") tokens</small>
+<div class="row">
+<button @onclick="()=>Preview(f)">確認</button>
+@if(f.Kind.StartsWith("application")){<button @onclick="()=>Upload(f)">クラウド保存</button>}
+<button @onclick='()=>{chat.Files.Remove(f);preview=image="";Save();}'>削除</button>
+</div></div>
+}
+break;
+case "保存済み添付":
+<small>他の会話に保存した添付を選択できます。元の会話を削除しても、再利用したファイルは残ります。</small>
+@foreach(var other in db.Chats.Where(c=>c!=chat))
+{
+    @foreach(var f in other.Files.Where(f=>Match(f.Name) || Match(other.Title)))
+    {
+        <div class="item">@f.Name
+        <small>@other.Title · 約 @f.Tokens.ToString("N0") tokens</small>
+        <button @onclick='()=>{if(Add(f with {Enabled=true})){Save();Open("添付ファイル");}else if(error=="")error="すでに添付されています。";}'>この会話に追加</button>
+        </div>
+    }
+}
+break;
+case "クラウド":
+<button @onclick="RefreshCloud">SubQ Files 一覧を取得</button>
+@foreach(var f in cloud)
+{
+<div class="item">@f.Name
+<div class="row"><button @onclick='()=>{Add(f with {Enabled=true});Save();Open("添付ファイル");}'>添付</button>
+<button class="danger" @onclick="()=>RemoveCloud(f)">クラウドから削除</button></div></div>
+}
+break;
+}
+</section>
+}
+</fieldset>
+@if(Busy)
+{
+<div class="status"><i></i><span role="status">@phase · @timer.Elapsed.TotalSeconds.ToString("F1") s</span>
+<button @onclick="()=>cancel?.Cancel()">■ 停止</button></div>
+}
+else if(error!="")
+{
+<div class="status">@error
+@if(conflict){<a href="/" data-enhance-nav="false">再読み込み</a>}
+else {<button @onclick='()=>error=""'>閉じる</button>}
+</div>
+}
+</div>
+
+@code {
+    bool Match(string s)=>s.Contains(query,StringComparison.OrdinalIgnoreCase);
+    void ClampMax(){chat.Max=Math.Clamp(chat.Max,0,1000000);Save();}
+    void ToggleAll(bool on){foreach(var f in chat.Files.Where(f=>Match(f.Name))) f.Enabled=on;Save();}
+    async Task ClearFiles()
+    {
+        if(await JS.InvokeAsync<bool>("confirm","この会話の添付をすべて外しますか？")){
+            chat.Files.Clear();preview=image="";Save();
+        }
+    }
+    readonly Dictionary<string,string> presets=new(){
+        ["標準"]="",["コード解析"]="コードを精査し、パスや具体的な根拠を示して日本語で回答してください。",
+        ["長文調査"]="資料のみに基づき事実と推測を分けてください。",["簡潔回答"]="結論から簡潔に回答してください。"
+    };
+    RenderFragment Icon(string id)=> @<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="@icons[id]"/></svg>;
+    readonly Dictionary<string,string> icons=new(){
+        ["plus"]="M12 3v18M3 12h18",["close"]="M5 5l14 14M19 5L5 19",
+        ["search"]="M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6",
+        ["chat"]="M3 21V6q0-3 3-3h12q3 0 3 3v8q0 3-3 3H8z",
+        ["brain"]="M12 6C12 0 4 1 5 7C1 7 1 14 5 14C2 20 11 25 12 18V6C12 0 20 1 19 7C23 7 23 14 19 14C22 20 13 25 12 18M5 7l2 2M19 7l-2 2M9 14q3 0 3-3q0 3 3 3",
+        ["clip"]="M21 11L12 20A6 6 0 0 1 3.5 11.5L12 3a4 4 0 0 1 6 6l-9 9a2 2 0 0 1-3-3l9-9",
+        ["menu"]="M3 5h18M3 12h18M3 19h18",["settings"]="M2 6h4m6 0h10M2 18h10m6 0h4M12 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+        ["dots"]="M4 12h1m7 0h1m7 0h1",["up"]="M12 21V3m-8 8 8-8 8 8",
+        ["code"]="M6 6l-5 6 5 6M18 6l5 6-5 6M15 3L9 21",
+        ["doc"]="M4 3h16v18H4zM8 8h8M8 12h8M8 16h5",
+        ["check"]="M3 3h18v18H3zM7 12l4 4 6-8"
+    };
+}

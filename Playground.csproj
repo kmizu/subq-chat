@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Version>0.1.0</Version>
+    <Product>SubQ Playground</Product>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DefaultItemExcludes>$(DefaultItemExcludes);.data/**;tests/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Standalone)' == 'true'">
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>wwwroot\favicon.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Standalone)' == 'true'">
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.WindowsForms" Version="10.0.130" />
+    <Compile Remove="Program.cs" />
+    <Using Remove="System.Windows.Forms;System.Drawing" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Standalone)' != 'true'">
+    <Compile Remove="Desktop.cs" />
+  </ItemGroup>
+  <!-- WebView2 also ships a WPF control. This host only uses WinForms. -->
+  <Target Name="ExcludeWpfControl" BeforeTargets="ResolveAssemblyReferences" Condition="'$(Standalone)' == 'true'">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+  <Target Name="BundleWebAssets" AfterTargets="PrepareForBundle" Condition="'$(Standalone)' == 'true'">
+    <ItemGroup>
+      <_LocalAsset Include="wwwroot\style.css;wwwroot\ui.js;wwwroot\index.html;wwwroot\favicon.ico" />
+      <FilesToBundle Include="@(_LocalAsset)">
+        <RelativePath>wwwroot\%(_LocalAsset.Filename)%(_LocalAsset.Extension)</RelativePath>
+      </FilesToBundle>
+      <FilesToBundle Include="@(StaticWebAsset)" Condition="'%(StaticWebAsset.Filename)%(StaticWebAsset.Extension)' == 'blazor.webview.js' Or '%(StaticWebAsset.Filename)%(StaticWebAsset.Extension)' == 'blazor.modules.json'">
+        <RelativePath>wwwroot\_framework\%(StaticWebAsset.Filename)%(StaticWebAsset.Extension)</RelativePath>
+      </FilesToBundle>
+    </ItemGroup>
+  </Target>
+  <ItemGroup>
+    <PackageReference Include="Markdig" Version="0.41.3" />
+  </ItemGroup>
+</Project>
