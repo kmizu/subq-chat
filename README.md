@@ -16,19 +16,11 @@ SubQ Savant を使える日本語の Windows チャットアプリです。会�
 
 **配布版の EXE には .NET が同梱されています。** Windows x64 で利用する場合、.NET 10 SDK、Git、Visual Studio のインストールは不要です。
 
-### 1. WebView2 を準備する
-
-画面の表示に Microsoft Edge WebView2 Runtime を使います。すでに入っていれば次に進んでください。
-
-1. [Microsoft の WebView2 ダウンロードページ](https://developer.microsoft.com/ja-jp/microsoft-edge/webview2/) を開きます。
-2. 「Evergreen ブートストラップ」をダウンロードします。
-3. ダウンロードした `MicrosoftEdgeWebview2Setup.exe` を実行し、インストールが完了するまで待ちます。
-
-### 2. アプリをダウンロードする
+### 1. アプリをダウンロードする
 
 [GitHub Releases](https://github.com/kmizu/subq-chat/releases/latest) の **Assets** から `SubQ-Chat.exe` をダウンロードします。ドキュメント内に `SubQ-Chat` などの書き込み可能なフォルダを作り、EXE を置きます。
 
-### 3. API キーを設定して起動する
+### 2. API キーを設定して起動する
 
 1. [SubQ Console](https://console.subq.ai/) にログインし、**API Keys** でキーを作成します。SubQ API の利用には料金がかかります。
 2. メモ帳に次の 1 行を入力し、`your_subq_api_key_here` を自分のキーに置き換えます。
@@ -95,6 +87,14 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
 ```
 
-メモ帳で `SUBQ_API_KEY` を設定して保存し、`.\SubQ-Chat.exe` を実行します。起動には上記の WebView2 Runtime が必要です。
+メモ帳で `SUBQ_API_KEY` を設定して保存し、`.\SubQ-Chat.exe` を実行します。
 
 開発用 Web 版は `dotnet run` で起動し、[http://127.0.0.1:7860](http://127.0.0.1:7860) を開きます。同じ保存先を使うデスクトップ版との同時起動は避けてください。
+
+## トラブルシューティング
+
+起動時に WebView2 Runtime が見つからないと表示された場合だけ、PowerShell で次のコマンドを実行し、アプリを開き直してください。
+
+```powershell
+winget install --id Microsoft.EdgeWebView2Runtime --exact --source winget --silent
+```
