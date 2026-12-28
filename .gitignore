@@ -3,6 +3,7 @@
 !.env.example
 .data/
 /SubQ-Playground.exe
+/SubQ-Chat.exe
 bin/
 obj/
 .vs/

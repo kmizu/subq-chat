@@ -2,11 +2,11 @@ using System.Drawing;
 using System.Windows.Forms;
 using Microsoft.AspNetCore.Components.WebView.WindowsForms;
 
-namespace Playground;
+namespace SubQChat;
 
 internal static class Desktop
 {
-    const string Title = "SubQ Playground";
+    const string Title = "SubQ Chat";
 
     [STAThread]
     static void Main()
@@ -18,7 +18,7 @@ internal static class Desktop
         try
         {
             Directory.SetCurrentDirectory(Path.GetDirectoryName(Environment.ProcessPath!)!);
-            var data = Path.GetFullPath(Environment.GetEnvironmentVariable("PLAYGROUND_DATA") ?? ".data");
+            var data = Path.GetFullPath(Environment.GetEnvironmentVariable("SUBQ_CHAT_DATA") ?? Environment.GetEnvironmentVariable("PLAYGROUND_DATA") ?? ".data");
             string instance = @"Local\SubQ-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
                 System.Text.Encoding.UTF8.GetBytes(data.ToUpperInvariant())));
             using var activate = new EventWaitHandle(false, EventResetMode.AutoReset, instance, out bool first);
@@ -52,7 +52,7 @@ internal static class Desktop
             var view = new BlazorWebView { Dock = DockStyle.Fill };
             view.BlazorWebViewInitializing += (_, e) =>
                 e.UserDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "SubQ Playground", "WebView2");
+                    "SubQ Chat", "WebView2");
             view.BlazorWebViewInitialized += (_, e) =>
             {
                 var core = e.WebView.CoreWebView2;

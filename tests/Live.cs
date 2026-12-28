@@ -1,4 +1,4 @@
-using Playground;
+using SubQChat;
 using System.Diagnostics;
 using System.Text;
 
@@ -6,7 +6,7 @@ static class Live
 {
     public static async Task Run(string[] args)
     {
-        if (File.Exists("../Playground.csproj")) Directory.SetCurrentDirectory("..");
+        if (File.Exists("../SubQChat.csproj")) Directory.SetCurrentDirectory("..");
         using var http = new AppSettings().Client();
         var api = new SubQ(http);
         if (!api.Ready || http.BaseAddress != new Uri("https://api.subq.ai/v1/"))

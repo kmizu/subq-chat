@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>0.1.0</Version>
-    <Product>SubQ Playground</Product>
+    <Version>0.1.1</Version>
+    <RootNamespace>SubQChat</RootNamespace>
+    <Product>SubQ Chat</Product>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <DefaultItemExcludes>$(DefaultItemExcludes);.data/**;tests/**</DefaultItemExcludes>
@@ -10,6 +11,7 @@
   <PropertyGroup Condition="'$(Standalone)' == 'true'">
     <TargetFramework>net10.0-windows</TargetFramework>
     <OutputType>WinExe</OutputType>
+    <AssemblyName>SubQ-Chat</AssemblyName>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>wwwroot\favicon.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

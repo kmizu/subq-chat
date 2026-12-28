@@ -1,4 +1,4 @@
-using Playground;
+using SubQChat;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseStaticWebAssets();
@@ -7,7 +7,7 @@ var settings = new AppSettings();
 var host = $"http://127.0.0.1:{settings.Port}";
 var api = settings.Client();
 builder.Services.AddSingleton(new SubQ(api));
-builder.Services.AddSingleton(new Library(Environment.GetEnvironmentVariable("PLAYGROUND_DATA") ?? ".data"));
+builder.Services.AddSingleton(new Library(Environment.GetEnvironmentVariable("SUBQ_CHAT_DATA") ?? Environment.GetEnvironmentVariable("PLAYGROUND_DATA") ?? ".data"));
 builder.Services.AddRazorComponents().AddInteractiveServerComponents()
     .AddHubOptions(o => o.MaximumReceiveMessageSize = 2 * 1024 * 1024);
 var app = builder.Build();

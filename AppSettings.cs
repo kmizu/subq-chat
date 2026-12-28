@@ -1,6 +1,6 @@
 using System.Net.Http.Headers;
 
-namespace Playground;
+namespace SubQChat;
 
 public sealed class AppSettings
 {
